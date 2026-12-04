@@ -16,19 +16,15 @@ const ADMIN_UID = "g7pxT6qalAOzmuGxEI4PJXfOR012";
 
 const loginSection = document.getElementById("loginSection");
 const dashboardSection = document.getElementById("dashboardSection");
-
 const loginForm = document.getElementById("loginForm");
 const loginMessage = document.getElementById("loginMessage");
-
 const adminMessage = document.getElementById("adminMessage");
 const participantList = document.getElementById("participantList");
-
 const searchInput = document.getElementById("searchInput");
 const logoutButton = document.getElementById("logoutButton");
 
 let participants = [];
 
-// Check current login
 onAuthStateChanged(auth, async (user) => {
   if (user && user.uid === ADMIN_UID) {
     loginSection.hidden = true;
@@ -40,7 +36,6 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
-// Admin Login
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -50,11 +45,7 @@ loginForm.addEventListener("submit", async (event) => {
   const password = document.getElementById("adminPassword").value;
 
   try {
-    const result = await signInWithEmailAndPassword(
-      auth,
-      email,
-      password
-    );
+    const result = await signInWithEmailAndPassword(auth, email, password);
 
     if (result.user.uid !== ADMIN_UID) {
       await signOut(auth);
@@ -62,21 +53,16 @@ loginForm.addEventListener("submit", async (event) => {
     }
 
     loginMessage.textContent = "Login successful!";
-
   } catch (error) {
-    console.error(error);
     loginMessage.textContent = error.message;
   }
 });
 
-// Load participants
 async function loadParticipants() {
   adminMessage.textContent = "Loading participants...";
 
   try {
-    const snapshot = await getDocs(
-      collection(db, "participants")
-    );
+    const snapshot = await getDocs(collection(db, "participants"));
 
     participants = snapshot.docs.map((document) => ({
       ...document.data(),
@@ -85,17 +71,12 @@ async function loadParticipants() {
 
     displayParticipants(participants);
 
-    adminMessage.textContent =
-      "Total Participants: " + participants.length;
-
+    adminMessage.textContent = "Total Participants: " + participants.length;
   } catch (error) {
-    console.error(error);
-    adminMessage.textContent =
-      "Could not load participants: " + error.message;
+    adminMessage.textContent = "Could not load participants: " + error.message;
   }
 }
 
-// Display participants
 function displayParticipants(list) {
   participantList.replaceChildren();
 
@@ -116,11 +97,104 @@ function displayParticipants(list) {
       row.appendChild(cell);
     });
 
+    const admitCell = document.createElement("td");
+    const printButton = document.createElement("button");
+
+    printButton.textContent = "Print Admit";
+    printButton.addEventListener("click", () => printAdmitCard(student));
+
+    admitCell.appendChild(printButton);
+    row.appendChild(admitCell);
+
     participantList.appendChild(row);
   });
 }
 
-// Search participants
+function printAdmitCard(student) {
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) {
+    alert("Please allow pop-ups to print the Admit Card.");
+    return;
+  }
+
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Admit Card</title>
+      <style>
+        body {
+          font-family: Arial, sans-serif;
+          padding: 30px;
+          color: #111;
+        }
+        .card {
+          max-width: 650px;
+          margin: 30px auto;
+          border: 3px solid #172554;
+          padding: 25px;
+          text-align: center;
+        }
+        h1 { color: #172554; }
+        .details {
+          text-align: left;
+          margin-top: 30px;
+          line-height: 2.2;
+          font-size: 17px;
+        }
+        .footer {
+          margin-top: 40px;
+          border-top: 1px solid #777;
+          padding-top: 15px;
+        }
+        @media print {
+          body { padding: 0; }
+          .card { margin: 0 auto; }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <h2>2nd International</h2>
+        <h1>General Science Olympiad</h1>
+        <h2>ADMIT CARD</h2>
+
+        <div class="details">
+          <p><b>Student Name:</b> ${escapeHTML(student.fullName)}</p>
+          <p><b>Registration ID:</b> ${escapeHTML(student.registrationId)}</p>
+          <p><b>School:</b> ${escapeHTML(student.school)}</p>
+          <p><b>Class:</b> ${escapeHTML(student.className)}</p>
+        </div>
+
+        <div class="footer">
+          <p>Authorized Signature</p>
+          <p>2nd International General Science Olympiad</p>
+        </div>
+      </div>
+
+      <script>
+        window.onload = function() {
+          window.print();
+        };
+      <\/script>
+    </body>
+    </html>
+  `);
+
+  printWindow.document.close();
+}
+
+function escapeHTML(value) {
+  return String(value || "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
 searchInput.addEventListener("input", () => {
   const search = searchInput.value.toLowerCase().trim();
 
@@ -131,12 +205,9 @@ searchInput.addEventListener("input", () => {
   );
 
   displayParticipants(filtered);
-
-  adminMessage.textContent =
-    "Showing " + filtered.length + " participants";
+  adminMessage.textContent = "Showing " + filtered.length + " participants";
 });
 
-// Logout
 logoutButton.addEventListener("click", async () => {
   await signOut(auth);
   loginForm.reset();
